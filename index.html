@@ -8,6 +8,30 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
+    body {
+      background-color: #020617;
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(99, 102, 241, 0.12), transparent 35%),
+        radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.08), transparent 35%),
+        radial-gradient(circle at 50% 90%, rgba(168, 85, 247, 0.08), transparent 40%),
+        linear-gradient(to right, rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+      background-attachment: fixed;
+    }
+    #snowCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+    header, main {
+      position: relative;
+      z-index: 2;
+    }
     .fade-in { animation: fadeIn 0.35s ease-out; }
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(-6px); }
@@ -15,7 +39,10 @@
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+<body class="text-slate-100 min-h-screen font-sans">
+
+  <!-- Arka Plan Kar Yağışı Efekti -->
+  <canvas id="snowCanvas"></canvas>
 
   <!-- Üst Bar -->
   <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
@@ -36,6 +63,10 @@
           <span id="dataSourceText">Excel Bekleniyor</span>
         </span>
 
+        <button id="snowToggleBtn" onclick="toggleSnow()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer">
+          ❄️ Kar: Açık
+        </button>
+
         <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleExcelUpload(event)" />
         <button onclick="document.getElementById('excelFileInput').click()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-sm">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
@@ -48,14 +79,14 @@
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
     <!-- Durum / Uyarı Bandı -->
-    <div id="statusBanner" class="bg-slate-900 border border-slate-700 text-slate-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between">
+    <div id="statusBanner" class="bg-slate-900/90 backdrop-blur border border-slate-700 text-slate-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between">
       <span id="statusBannerText">Analizi başlatmak için sağ üstteki <strong>Excel Yükle</strong> butonundan güncel dosyanızı seçin.</span>
       <button onclick="document.getElementById('statusBanner').classList.add('hidden')" class="opacity-80 hover:opacity-100 cursor-pointer">&times;</button>
     </div>
 
     <!-- KPI Kartları (5 Kart) -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
+      <div class="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-xl p-4 shadow-sm">
         <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Toplam Dosya</p>
         <div class="mt-2 flex items-baseline justify-between">
           <h2 id="kpiTotal" class="text-2xl font-bold text-white">0</h2>
@@ -64,7 +95,7 @@
         <p class="mt-1 text-[11px] text-slate-500" id="kpiScopeOutText">Kapsam dışı (EK HASAR vb.): 0</p>
       </div>
 
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
+      <div class="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-xl p-4 shadow-sm">
         <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Güncel Gün Dosya</p>
         <div class="mt-2 flex items-baseline justify-between">
           <h2 id="kpiDaily" class="text-2xl font-bold text-indigo-400">0</h2>
@@ -73,7 +104,7 @@
         <p class="mt-1 text-[11px] text-slate-500">Araç kabul bazlı</p>
       </div>
 
-      <div class="bg-slate-900 border border-emerald-500/30 rounded-xl p-4 shadow-sm">
+      <div class="bg-slate-900/90 backdrop-blur border border-emerald-500/30 rounded-xl p-4 shadow-sm">
         <p class="text-[11px] font-medium text-emerald-400 uppercase tracking-wider">AI Yapılan</p>
         <div class="mt-2 flex items-baseline justify-between">
           <h2 id="kpiAiDone" class="text-2xl font-bold text-emerald-400">0</h2>
@@ -82,7 +113,7 @@
         <p class="mt-1 text-[11px] text-slate-400">Ön Ekspertiz aşamasına geçenler</p>
       </div>
 
-      <div class="bg-slate-900 border border-amber-500/30 rounded-xl p-4 shadow-sm">
+      <div class="bg-slate-900/90 backdrop-blur border border-amber-500/30 rounded-xl p-4 shadow-sm">
         <p class="text-[11px] font-medium text-amber-400 uppercase tracking-wider">AI Yapılmayan</p>
         <div class="mt-2 flex items-baseline justify-between">
           <h2 id="kpiAiPending" class="text-2xl font-bold text-amber-400">0</h2>
@@ -91,7 +122,7 @@
         <p class="mt-1 text-[11px] text-slate-400">Zorunlu olup AI bekleyenler</p>
       </div>
 
-      <div class="bg-slate-900 border border-purple-500/30 rounded-xl p-4 shadow-sm">
+      <div class="bg-slate-900/90 backdrop-blur border border-purple-500/30 rounded-xl p-4 shadow-sm">
         <p class="text-[11px] font-medium text-purple-400 uppercase tracking-wider">Güney'in Güncelledikleri</p>
         <div class="mt-2 flex items-baseline justify-between">
           <h2 id="kpiGuney" class="text-2xl font-bold text-purple-400">0</h2>
@@ -103,18 +134,18 @@
 
     <!-- Grafikler -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5">
+      <div class="lg:col-span-2 bg-slate-900/90 backdrop-blur border border-slate-800 rounded-xl p-5">
         <h3 class="text-sm font-semibold text-slate-200 mb-4">Kabul Tarihine Göre Dosya ve AI Trendi</h3>
         <div class="h-60"><canvas id="trendChart"></canvas></div>
       </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col">
+      <div class="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-xl p-5 flex flex-col">
         <h3 class="text-sm font-semibold text-slate-200 mb-4">AI Durum Dağılımı</h3>
         <div class="h-52 flex-1 flex items-center justify-center"><canvas id="ratioChart"></canvas></div>
       </div>
     </section>
 
     <!-- Güney'in Güncelledikleri Tablosu -->
-    <section class="bg-slate-900 border border-purple-500/30 rounded-xl p-5">
+    <section class="bg-slate-900/90 backdrop-blur border border-purple-500/30 rounded-xl p-5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
         <div>
           <h3 class="text-base font-semibold text-white">Güney'in Güncelledikleri</h3>
@@ -143,8 +174,8 @@
       </div>
     </section>
 
-    <!-- Servis Bazlı AI Performans Sıralaması (Kompakt / Kaydırılabilir) -->
-    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <!-- Servis Bazlı AI Performans Sıralaması -->
+    <section class="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-xl p-5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
         <div>
           <h3 class="text-base font-semibold text-white">Servis Bazlı AI Başarı Sıralaması</h3>
@@ -173,8 +204,8 @@
       </div>
     </section>
 
-    <!-- Filtre ve Dosya Listesi (Kompakt / Kaydırılabilir) -->
-    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+    <!-- Filtre ve Dosya Listesi -->
+    <section class="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-xl p-5 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <h3 class="text-base font-semibold text-white">Hasar Dosyaları</h3>
@@ -281,7 +312,7 @@
       } else if (type === 'success') {
         banner.className = 'bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between';
       } else {
-        banner.className = 'bg-slate-900 border border-slate-700 text-slate-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between';
+        banner.className = 'bg-slate-900/90 backdrop-blur border border-slate-700 text-slate-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between';
       }
     }
 
@@ -333,12 +364,10 @@
         const nedenUpper = normalizeTr(nedenRaw);
         const statuUpper = normalizeTr(statu);
 
-        // 1) Güney'in Güncelledikleri kontrolü (DosyaDurumDegisiklikNedeni)
         const nedenDolu = nedenUpper !== '' && nedenUpper !== '-';
         const guneyKeywordHit = GUNEY_KEYWORDS.some(kw => nedenUpper.includes(kw));
         const isGuney = nedenDolu || guneyKeywordHit;
 
-        // 2) YapayZekaAyristirmaDosyasi ve YapayZeka ayrımı
         const isEkHasar = ayristirmaUpper.includes('EK HASAR');
         const isFirstDamage = ayristirmaUpper.includes('1.HASAR') || ayristirmaUpper.includes('1. HASAR');
         const isAiVar = aiUpper === 'VAR';
@@ -346,7 +375,6 @@
         const isEkVar = ekUpper === 'VAR';
         const isServiceAiProcess = ekspUpper.includes('SERVİS YAPAY ZEKA SÜRECİ') || ekspUpper.includes('SERVIS YAPAY ZEKA SURECI');
 
-        // EK HASAR varsa YapayZeka=VAR olsa bile AI gerekmez!
         let aiRequired = false;
         if (isEkHasar || isEkVar || isAiYok) {
           aiRequired = false;
@@ -354,7 +382,6 @@
           aiRequired = true;
         }
 
-        // 3) Durum belirleme: YapayZekaAyristirmaDosyasi + YapayZeka + EkspertizTipi + DosyaDurumDegisiklikNedeni
         const statuOnEkspertiz = statuUpper.includes('ÖN EKSPERTİZ') || statuUpper.includes('ON EKSPERTIZ');
         let status = 'exempt';
         if (isGuney) {
@@ -364,7 +391,6 @@
         } else if (statuOnEkspertiz) {
           status = 'done';
         } else {
-          // AI zorunlu ama henüz Ön Ekspertiz aşamasına düşmemiş ve Güney güncellememiş -> AI Yapılmayan
           status = 'pending';
         }
 
@@ -639,6 +665,61 @@
       document.getElementById('detailModal').classList.add('hidden');
     }
 
+    // Kış Temalı Kar Yağışı Efekti
+    const snowCanvas = document.getElementById('snowCanvas');
+    const snowCtx = snowCanvas.getContext('2d');
+    let snowActive = true;
+    let snowflakes = [];
+
+    function resizeSnow() {
+      snowCanvas.width = window.innerWidth;
+      snowCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeSnow);
+    resizeSnow();
+
+    function initSnow() {
+      snowflakes = Array.from({ length: 70 }, () => ({
+        x: Math.random() * snowCanvas.width,
+        y: Math.random() * snowCanvas.height,
+        r: Math.random() * 2.5 + 1,
+        speed: Math.random() * 0.8 + 0.35,
+        drift: Math.random() * 0.6 - 0.3,
+        opacity: Math.random() * 0.5 + 0.25
+      }));
+    }
+
+    function drawSnow() {
+      snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+      if (snowActive) {
+        snowflakes.forEach(f => {
+          snowCtx.beginPath();
+          snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          snowCtx.fillStyle = `rgba(226, 232, 240, ${f.opacity})`;
+          snowCtx.fill();
+
+          f.y += f.speed;
+          f.x += f.drift;
+          if (f.y > snowCanvas.height) {
+            f.y = -5;
+            f.x = Math.random() * snowCanvas.width;
+          }
+          if (f.x > snowCanvas.width) f.x = 0;
+          if (f.x < 0) f.x = snowCanvas.width;
+        });
+      }
+      requestAnimationFrame(drawSnow);
+    }
+
+    function toggleSnow() {
+      snowActive = !snowActive;
+      const btn = document.getElementById('snowToggleBtn');
+      btn.innerText = snowActive ? '❄️ Kar: Açık' : '❄️ Kar: Kapalı';
+      if (!snowActive) snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+    }
+
+    initSnow();
+    drawSnow();
     updateUI();
   </script>
 </body>
