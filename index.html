@@ -31,24 +31,24 @@
         </div>
         <div>
           <h1 class="text-lg font-bold tracking-tight">HasarAI <span class="text-indigo-400 font-normal">Kontrol Paneli</span></h1>
-          <p class="text-xs text-slate-400 hidden sm:block">Dosya ve Yapay Zeka Video Takip Sistemi</p>
+          <p class="text-xs text-slate-400 hidden sm:block">Dosya, Yapay Zeka ve Manuel Müdahale Takip Sistemi</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2 sm:gap-3">
-        <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleExcelUpload(event)" />
-
-        <button onclick="document.getElementById('excelFileInput').click()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center gap-2 cursor-pointer shadow-sm">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-          <span>Excel Yükle</span>
-        </button>
-
-        <span id="dataSourceBadge" class="hidden md:inline-block px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-[11px] text-slate-300">
-          Mod: Simülasyon
+        <span id="dataSourceBadge" class="hidden md:inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-[11px] text-slate-300">
+          <span id="liveDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="dataSourceText">Veri Bekleniyor</span>
         </span>
 
-        <button id="toggleStreamBtn" onclick="toggleStream()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold transition cursor-pointer">
-          Akışı Duraklat
+        <button onclick="loadFromGoogleSheets()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition cursor-pointer">
+          Yenile
+        </button>
+
+        <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleExcelUpload(event)" />
+        <button onclick="document.getElementById('excelFileInput').click()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          <span>Excel Yükle</span>
         </button>
       </div>
     </div>
@@ -56,46 +56,57 @@
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
-    <!-- Bilgi / Yükleme Durumu Bandı -->
-    <div id="uploadStatusBanner" class="hidden bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between">
-      <span id="uploadStatusText"></span>
-      <button onclick="document.getElementById('uploadStatusBanner').classList.add('hidden')" class="text-emerald-200 hover:text-white cursor-pointer">&times;</button>
+    <!-- Durum / Uyarı Bandı -->
+    <div id="statusBanner" class="bg-slate-900 border border-slate-700 text-slate-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between">
+      <span id="statusBannerText">Henüz veri yüklenmedi. Analizi başlatmak için sağ üstteki <strong>Excel Yükle</strong> butonundan güncel dosyanızı seçin.</span>
+      <button onclick="document.getElementById('statusBanner').classList.add('hidden')" class="opacity-80 hover:opacity-100 cursor-pointer">&times;</button>
     </div>
 
-    <!-- KPI Kartları -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
-        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Toplam Dosya</p>
+    <!-- KPI Kartları (5 Kart) -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
+        <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Toplam Dosya</p>
         <div class="mt-2 flex items-baseline justify-between">
-          <h2 id="kpiTotal" class="text-3xl font-bold text-white">0</h2>
+          <h2 id="kpiTotal" class="text-2xl font-bold text-white">0</h2>
           <span class="text-xs text-slate-400">kayıt</span>
         </div>
+        <p class="mt-1 text-[11px] text-slate-500" id="kpiScopeOutText">Kapsam dışı: 0</p>
       </div>
 
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
-        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Güncel Gün Dosya</p>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
+        <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Güncel Gün Dosya</p>
         <div class="mt-2 flex items-baseline justify-between">
-          <h2 id="kpiDaily" class="text-3xl font-bold text-indigo-400">0</h2>
-          <span id="kpiDailyLabel" class="text-xs text-emerald-400 font-medium">+Canlı</span>
+          <h2 id="kpiDaily" class="text-2xl font-bold text-indigo-400">0</h2>
+          <span id="kpiDailyLabel" class="text-xs text-emerald-400 font-medium">-</span>
         </div>
+        <p class="mt-1 text-[11px] text-slate-500">Araç kabul bazlı</p>
       </div>
 
-      <div class="bg-slate-900 border border-emerald-500/30 rounded-xl p-5 shadow-sm">
-        <p class="text-xs font-medium text-emerald-400 uppercase tracking-wider">Yapay Zeka Yapılan</p>
+      <div class="bg-slate-900 border border-emerald-500/30 rounded-xl p-4 shadow-sm">
+        <p class="text-[11px] font-medium text-emerald-400 uppercase tracking-wider">AI Yapılan</p>
         <div class="mt-2 flex items-baseline justify-between">
-          <h2 id="kpiAiDone" class="text-3xl font-bold text-emerald-400">0</h2>
+          <h2 id="kpiAiDone" class="text-2xl font-bold text-emerald-400">0</h2>
           <span id="kpiAiDonePct" class="text-xs text-emerald-300 font-semibold">%0</span>
         </div>
-        <p class="mt-1 text-[11px] text-slate-400">Ön Ekspertiz Bekliyor / Tamamlandı</p>
+        <p class="mt-1 text-[11px] text-slate-400">AI Zorunlu dosyalar içinde</p>
       </div>
 
-      <div class="bg-slate-900 border border-amber-500/30 rounded-xl p-5 shadow-sm">
-        <p class="text-xs font-medium text-amber-400 uppercase tracking-wider">Yapay Zeka Yapılmayan</p>
+      <div class="bg-slate-900 border border-amber-500/30 rounded-xl p-4 shadow-sm">
+        <p class="text-[11px] font-medium text-amber-400 uppercase tracking-wider">AI Yapılmayan</p>
         <div class="mt-2 flex items-baseline justify-between">
-          <h2 id="kpiAiPending" class="text-3xl font-bold text-amber-400">0</h2>
+          <h2 id="kpiAiPending" class="text-2xl font-bold text-amber-400">0</h2>
           <span id="kpiAiPendingPct" class="text-xs text-amber-300 font-semibold">%0</span>
         </div>
-        <p class="mt-1 text-[11px] text-slate-400">Yapay Zeka Girişi Bekleniyor</p>
+        <p class="mt-1 text-[11px] text-slate-400">1.HASAR / AI:VAR / Ek:YOK</p>
+      </div>
+
+      <div class="bg-slate-900 border border-purple-500/30 rounded-xl p-4 shadow-sm">
+        <p class="text-[11px] font-medium text-purple-400 uppercase tracking-wider">Güney'in Güncelledikleri</p>
+        <div class="mt-2 flex items-baseline justify-between">
+          <h2 id="kpiGuney" class="text-2xl font-bold text-purple-400">0</h2>
+          <span id="kpiGuneyPct" class="text-xs text-purple-300 font-semibold">%0</span>
+        </div>
+        <p class="mt-1 text-[11px] text-slate-400">Sistem hatası / manuel müdahale</p>
       </div>
     </section>
 
@@ -106,8 +117,38 @@
         <div class="h-60"><canvas id="trendChart"></canvas></div>
       </div>
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col">
-        <h3 class="text-sm font-semibold text-slate-200 mb-4">AI Tamamlama Oranı</h3>
+        <h3 class="text-sm font-semibold text-slate-200 mb-4">AI Durum Dağılımı</h3>
         <div class="h-52 flex-1 flex items-center justify-center"><canvas id="ratioChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Güney'in Güncelledikleri Tablosu -->
+    <section class="bg-slate-900 border border-purple-500/30 rounded-xl p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+        <div>
+          <h3 class="text-base font-semibold text-white">Güney'in Güncelledikleri</h3>
+          <p class="text-xs text-slate-400">Sistem hataları, onarıma başlanmış araç, dolu/mekanik/ağır hasar, yetersiz ışık vb. nedenlerle manuel güncellenen dosyalar</p>
+        </div>
+        <span id="guneyTableCountBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 w-fit">
+          0 dosya
+        </span>
+      </div>
+
+      <div id="guneyReasonsSummary" class="flex flex-wrap gap-2 mb-4"></div>
+
+      <div class="overflow-x-auto max-h-80 overflow-y-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 bg-slate-900">
+            <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+              <th class="py-2.5 px-3">Dosya No</th>
+              <th class="py-2.5 px-3">Servis</th>
+              <th class="py-2.5 px-3">İhbar Tarihi</th>
+              <th class="py-2.5 px-3">Kabul Tarihi</th>
+              <th class="py-2.5 px-3">Değişiklik Nedeni</th>
+            </tr>
+          </thead>
+          <tbody id="guneyTableBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+        </table>
       </div>
     </section>
 
@@ -116,10 +157,10 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
         <div>
           <h3 class="text-base font-semibold text-white">Servis Bazlı AI Başarı Sıralaması</h3>
-          <p class="text-xs text-slate-400">Servislerin açtığı dosyalarda yapay zeka işlemini tamamlama oranına göre sıralanır</p>
+          <p class="text-xs text-slate-400">Yalnızca AI zorunlu olan dosyalarda (1.HASAR / AI:VAR / Ek:YOK / Servis Yapay Zeka Süreci) tamamlama oranına göre sıralanır</p>
         </div>
-        <span class="text-[11px] px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 w-fit">
-          En Başarılıdan Sıralı
+        <span id="lastUpdateText" class="text-[11px] px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 w-fit">
+          Son güncelleme: -
         </span>
       </div>
 
@@ -129,9 +170,10 @@
             <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
               <th class="py-3 px-3 w-12">Sıra</th>
               <th class="py-3 px-3">Hasar Servisi</th>
-              <th class="py-3 px-3 text-center">Toplam Dosya</th>
+              <th class="py-3 px-3 text-center">AI Zorunlu</th>
               <th class="py-3 px-3 text-center">AI Yapılan</th>
               <th class="py-3 px-3 text-center">Bekleyen</th>
+              <th class="py-3 px-3 text-center">Güney Günc.</th>
               <th class="py-3 px-3 w-56">AI Tamamlama Oranı</th>
             </tr>
           </thead>
@@ -147,10 +189,12 @@
           <h3 class="text-base font-semibold text-white">Hasar Dosyaları</h3>
           <span id="showingCountText" class="text-xs text-slate-400"></span>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button onclick="setFilter('all')" id="filter-all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white cursor-pointer">Tümü</button>
-          <button onclick="setFilter('pending')" id="filter-pending" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Giriş Bekleyenler</button>
-          <button onclick="setFilter('done')" id="filter-done" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">AI Yapılanlar</button>
+          <button onclick="setFilter('pending')" id="filter-pending" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">AI Bekleyen</button>
+          <button onclick="setFilter('done')" id="filter-done" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">AI Yapılan</button>
+          <button onclick="setFilter('guney')" id="filter-guney" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Güney'in Güncelledikleri</button>
+          <button onclick="setFilter('exempt')" id="filter-exempt" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">AI Kapsam Dışı</button>
         </div>
       </div>
 
@@ -172,51 +216,52 @@
 
       <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2 text-sm">
         <div class="flex justify-between gap-2"><span class="text-slate-400">Dosya Statü:</span><span id="modalStatu" class="font-medium text-right"></span></div>
+        <div class="flex justify-between gap-2"><span class="text-slate-400">İhbar Kayıt Tarihi:</span><span id="modalIhbar" class="font-medium text-right"></span></div>
         <div class="flex justify-between gap-2"><span class="text-slate-400">Araç Kabul Tarihi:</span><span id="modalDate" class="font-medium text-right"></span></div>
         <div class="flex justify-between gap-2"><span class="text-slate-400">Ekspertiz Tipi:</span><span id="modalEkspertiz" class="font-medium text-right"></span></div>
         <div class="flex justify-between gap-2"><span class="text-slate-400">Yapay Zeka:</span><span id="modalAi" class="font-medium text-right"></span></div>
         <div class="flex justify-between gap-2"><span class="text-slate-400">Ayrıştırma Dosyası:</span><span id="modalAyristirma" class="font-medium text-right truncate max-w-[180px]"></span></div>
         <div class="flex justify-between gap-2"><span class="text-slate-400">Ek Dosya:</span><span id="modalEkDosya" class="font-medium text-right"></span></div>
+        <div class="flex justify-between gap-2"><span class="text-slate-400">AI Zorunluluğu:</span><span id="modalAiReq" class="font-medium text-right"></span></div>
         <div class="pt-2 border-t border-slate-800"><span class="text-slate-400 block text-xs mb-1">Durum Değişiklik Nedeni:</span><span id="modalNeden" class="text-xs text-slate-200"></span></div>
       </div>
 
-      <div class="flex gap-3">
-        <button id="completeAiBtn" onclick="completeSelectedAi()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition cursor-pointer">
-          AI İşlemini Tamamla
-        </button>
-        <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition cursor-pointer">
-          Kapat
-        </button>
-      </div>
+      <button onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition cursor-pointer">
+        Kapat
+      </button>
     </div>
   </div>
 
   <script>
-    const services = ["Marmara Oto Servis", "Anadolu Hasar Merkezi", "Yıldız Kaporta & Boya", "Başkent Otomotiv", "Ege Uzman Servis", "Kuzey Motorlu Araçlar"];
-    const expertTypes = ["Ön Ekspertiz", "Video Ekspertiz", "Mobil Ekspertiz", "Ağır Hasar"];
+    // =========================================================================
+    // GOOGLE SHEETS AYARI (İsteğe bağlı - CSV linki eklersen otomatik çeker)
+    // =========================================================================
+    const CONFIG = {
+      GOOGLE_SHEET_CSV_URL: "",
+      AUTO_REFRESH_SECONDS: 120
+    };
+    // =========================================================================
 
-    let isExcelMode = false;
-    let streamActive = true;
-    let currentFilter = 'all';
-    let selectedFileId = null;
-    let fileCounter = 847;
-
-    let files = [
-      { id: "HS-2026-841", statu: "Ön Ekspertiz Bekliyor", service: services[0], date: "28.12.2026", ekspertizTipi: expertTypes[0], aiVal: "Evet", ayristirma: "var", ekDosya: "Hayır", neden: "-", status: "done" },
-      { id: "HS-2026-842", statu: "Yapay Zeka Girişi Bekleniyor", service: services[1], date: "28.12.2026", ekspertizTipi: expertTypes[1], aiVal: "", ayristirma: "", ekDosya: "Hayır", neden: "Video bekleniyor", status: "pending" },
-      { id: "HS-2026-843", statu: "Ön Ekspertiz Bekliyor", service: services[2], date: "27.12.2026", ekspertizTipi: expertTypes[0], aiVal: "Evet", ayristirma: "var", ekDosya: "Evet", neden: "-", status: "done" },
-      { id: "HS-2026-844", statu: "Yapay Zeka Girişi Bekleniyor", service: services[3], date: "28.12.2026", ekspertizTipi: expertTypes[2], aiVal: "Hayır", ayristirma: "", ekDosya: "Hayır", neden: "Servis girişi eksik", status: "pending" },
-      { id: "HS-2026-845", statu: "Ön Ekspertiz Bekliyor", service: services[4], date: "27.12.2026", ekspertizTipi: expertTypes[1], aiVal: "Evet", ayristirma: "var", ekDosya: "Hayır", neden: "-", status: "done" },
-      { id: "HS-2026-846", statu: "Yapay Zeka Girişi Bekleniyor", service: services[5], date: "26.12.2026", ekspertizTipi: expertTypes[3], aiVal: "", ayristirma: "", ekDosya: "Evet", neden: "Eksik fotoğraf", status: "pending" }
+    const GUNEY_KEYWORDS = [
+      "ONARIMA BAŞLANMIŞ", "ONARIMA BASLANMIS",
+      "ARAÇ SERVİS DIŞINDA", "ARAC SERVIS DISINDA",
+      "DOLU HASARI", "MEKANİK HASAR", "MEKANIK HASAR",
+      "EK DOSYA", "HATA", "YETERSİZ IŞIK", "YETERSIZ ISIK",
+      "FOTOĞRAFTAN ÇEKİM", "FOTOGRAFTAN CEKIM",
+      "AĞIR HASAR", "AGIR HASAR"
     ];
+
+    let currentFilter = 'all';
+    let files = []; // Simülasyon ve örnek veriler kaldırıldı
 
     const trendChart = new Chart(document.getElementById('trendChart').getContext('2d'), {
       type: 'line',
       data: {
         labels: [],
         datasets: [
-          { label: 'Açılan Dosya', data: [], borderColor: '#818cf8', backgroundColor: 'rgba(129, 140, 248, 0.15)', fill: true, tension: 0.35 },
-          { label: 'AI Yapılan', data: [], borderColor: '#34d399', backgroundColor: 'rgba(52, 211, 153, 0.1)', fill: true, tension: 0.35 }
+          { label: 'Toplam Açılan', data: [], borderColor: '#818cf8', backgroundColor: 'rgba(129, 140, 248, 0.15)', fill: true, tension: 0.35 },
+          { label: 'AI Yapılan', data: [], borderColor: '#34d399', backgroundColor: 'rgba(52, 211, 153, 0.1)', fill: true, tension: 0.35 },
+          { label: "Güney'in Güncelledikleri", data: [], borderColor: '#c084fc', backgroundColor: 'rgba(192, 132, 252, 0.1)', fill: false, tension: 0.35 }
         ]
       },
       options: {
@@ -233,29 +278,46 @@
     const ratioChart = new Chart(document.getElementById('ratioChart').getContext('2d'), {
       type: 'doughnut',
       data: {
-        labels: ['AI Yapıldı / Ön Ekspertiz', 'AI Girişi Bekleniyor'],
-        datasets: [{ data: [0, 0], backgroundColor: ['#10b981', '#f59e0b'], borderWidth: 0 }]
+        labels: ['AI Yapıldı', 'AI Bekleyen', "Güney'in Güncelledikleri", 'AI Kapsam Dışı'],
+        datasets: [{ data: [0, 0, 0, 0], backgroundColor: ['#10b981', '#f59e0b', '#a855f7', '#475569'], borderWidth: 0 }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '70%',
-        plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 } } } }
+        cutout: '68%',
+        plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 10 } } } }
       }
     });
 
-    function formatExcelDate(val) {
+    function showBanner(text, type = 'info') {
+      const banner = document.getElementById('statusBanner');
+      document.getElementById('statusBannerText').innerHTML = text;
+      if (type === 'error') {
+        banner.className = 'bg-rose-500/10 border border-rose-500/40 text-rose-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between';
+      } else if (type === 'success') {
+        banner.className = 'bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between';
+      } else {
+        banner.className = 'bg-slate-900 border border-slate-700 text-slate-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between';
+      }
+    }
+
+    function formatExcelDate(val, includeTime = false) {
       if (val === undefined || val === null || val === '') return '-';
       if (typeof val === 'number') {
-        const dateObj = XLSX.SSF.parse_date_code(val);
-        if (dateObj) {
-          const d = String(dateObj.d).padStart(2, '0');
-          const m = String(dateObj.m).padStart(2, '0');
-          return `${d}.${m}.${dateObj.y}`;
+        const dObj = XLSX.SSF.parse_date_code(val);
+        if (dObj) {
+          const d = String(dObj.d).padStart(2, '0');
+          const m = String(dObj.m).padStart(2, '0');
+          if (includeTime) {
+            const hh = String(dObj.H || 0).padStart(2, '0');
+            const mm = String(dObj.M || 0).padStart(2, '0');
+            return `${d}.${m}.${dObj.y} ${hh}:${mm}`;
+          }
+          return `${d}.${m}.${dObj.y}`;
         }
       }
       const str = String(val).trim();
-      return str.split(' ')[0];
+      return includeTime ? str : str.split(' ')[0];
     }
 
     function getColumn(row, targetName) {
@@ -263,61 +325,132 @@
       return key !== undefined ? row[key] : '';
     }
 
+    function normalizeTr(str) {
+      return String(str || '').toLocaleUpperCase('tr-TR').trim();
+    }
+
+    function parseRowsToFiles(rows) {
+      return rows.map((row, index) => {
+        const dosyaNo = String(getColumn(row, 'DosyaNo') || `DOSYA-${index + 1}`).trim();
+        const statu = String(getColumn(row, 'DosyaStatu') || '').trim();
+        const ayristirma = String(getColumn(row, 'YapayZekaAyristirmaDosyasi') || '').trim();
+        const aiVal = String(getColumn(row, 'YapayZeka') || '').trim();
+        const ihbarDate = formatExcelDate(getColumn(row, 'IhbarKayitTarihi'), true);
+        const tarih = formatExcelDate(getColumn(row, 'AracKabulTarihi'), false);
+        const ekDosya = String(getColumn(row, 'EkDosya') || '').trim();
+        const servis = String(getColumn(row, 'Servis') || 'Belirtilmemiş Servis').trim();
+        const ekspertizTipi = String(getColumn(row, 'EkspertizTipi') || '-').trim();
+        const nedenRaw = String(getColumn(row, 'DosyaDurumDegisiklikNedeni') || '').trim();
+
+        const ayristirmaUpper = normalizeTr(ayristirma);
+        const aiUpper = normalizeTr(aiVal);
+        const ekUpper = normalizeTr(ekDosya);
+        const ekspUpper = normalizeTr(ekspertizTipi);
+        const nedenUpper = normalizeTr(nedenRaw);
+        const statuUpper = normalizeTr(statu);
+
+        // Güney'in Güncelledikleri kontrolü
+        const nedenDolu = nedenUpper !== '' && nedenUpper !== '-';
+        const guneyKeywordHit = GUNEY_KEYWORDS.some(kw => nedenUpper.includes(kw));
+        const isGuney = nedenDolu || guneyKeywordHit;
+
+        // AI Zorunluluk kuralları
+        const isFirstDamage = ayristirmaUpper.includes('1.HASAR') || ayristirmaUpper.includes('1. HASAR');
+        const isAiVar = aiUpper === 'VAR';
+        const isAiYok = aiUpper === 'YOK';
+        const isEkVar = ekUpper === 'VAR';
+        const isEkYok = ekUpper === 'YOK';
+        const isServiceAiProcess = ekspUpper.includes('SERVİS YAPAY ZEKA SÜRECİ') || ekspUpper.includes('SERVIS YAPAY ZEKA SURECI');
+
+        let aiRequired = false;
+        if (isAiYok || isEkVar) {
+          aiRequired = false;
+        } else if (isFirstDamage || isAiVar || isEkYok || isServiceAiProcess) {
+          aiRequired = true;
+        }
+
+        let status = 'exempt';
+        if (isGuney) {
+          status = 'guney';
+        } else if (aiRequired) {
+          status = (statuUpper.includes('ÖN EKSPERTİZ') || statuUpper.includes('ON EKSPERTIZ') || !nedenDolu) ? 'done' : 'pending';
+        } else {
+          status = 'exempt';
+        }
+
+        return {
+          id: dosyaNo,
+          statu: statu || (isGuney ? 'Manuel Güncelleme' : (status === 'done' ? 'Ön Ekspertiz Bekliyor' : 'AI Kapsam Dışı')),
+          service: servis,
+          ihbarDate: ihbarDate,
+          date: tarih,
+          ekspertizTipi: ekspertizTipi,
+          aiVal: aiVal || '-',
+          ayristirma: ayristirma || '-',
+          ekDosya: ekDosya || '-',
+          neden: nedenRaw || '-',
+          aiRequired: aiRequired,
+          isGuney: isGuney,
+          status: status
+        };
+      });
+    }
+
+    async function loadFromGoogleSheets() {
+      if (!CONFIG.GOOGLE_SHEET_CSV_URL || CONFIG.GOOGLE_SHEET_CSV_URL.trim() === '') {
+        document.getElementById('dataSourceText').innerText = 'Excel Bekleniyor';
+        document.getElementById('liveDot').className = 'w-2 h-2 rounded-full bg-slate-500';
+        updateUI();
+        return;
+      }
+
+      try {
+        document.getElementById('dataSourceText').innerText = 'Güncelleniyor...';
+        const url = CONFIG.GOOGLE_SHEET_CSV_URL + (CONFIG.GOOGLE_SHEET_CSV_URL.includes('?') ? '&' : '?') + '_t=' + Date.now();
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const csvText = await response.text();
+        const workbook = XLSX.read(csvText, { type: 'string' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+
+        if (!rows.length) {
+          showBanner('Google Sheets tablosunda okunabilir veri satırı bulunamadı.', 'error');
+          return;
+        }
+
+        files = parseRowsToFiles(rows);
+        const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('dataSourceText').innerText = 'Canlı: Google Sheets';
+        document.getElementById('liveDot').className = 'w-2 h-2 rounded-full bg-emerald-500 live-dot';
+        document.getElementById('lastUpdateText').innerText = `Son güncelleme: ${nowStr}`;
+        document.getElementById('statusBanner').classList.add('hidden');
+        updateUI();
+      } catch (err) {
+        document.getElementById('dataSourceText').innerText = 'Bağlantı Hatası';
+        document.getElementById('liveDot').className = 'w-2 h-2 rounded-full bg-rose-500';
+        showBanner(`Google Sheets verisi çekilemedi (${err.message}).`, 'error');
+      }
+    }
+
     function handleExcelUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
-
       const reader = new FileReader();
       reader.onload = function(e) {
         const data = new Uint8Array(e.target.result);
         const workbook = XLSX.read(data, { type: 'array' });
         const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+        if (!rows.length) return alert('Excel dosyasında satır bulunamadı.');
 
-        if (!rows.length) {
-          alert('Excel dosyasında okunabilir satır bulunamadı.');
-          return;
-        }
-
-        isExcelMode = true;
-        streamActive = false;
-
-        files = rows.map((row, index) => {
-          const dosyaNo = String(getColumn(row, 'DosyaNo') || `DOSYA-${index + 1}`).trim();
-          const statu = String(getColumn(row, 'DosyaStatu') || '').trim();
-          const ayristirma = String(getColumn(row, 'YapayZekaAyristirmaDosyasi') || '').trim();
-          const aiVal = String(getColumn(row, 'YapayZeka') || '').trim();
-          const tarih = formatExcelDate(getColumn(row, 'AracKabulTarihi'));
-          const ekDosya = String(getColumn(row, 'EkDosya') || '-').trim();
-          const servis = String(getColumn(row, 'Servis') || 'Belirtilmemiş Servis').trim();
-          const ekspertizTipi = String(getColumn(row, 'EkspertizTipi') || '-').trim();
-          const nedenRaw = String(getColumn(row, 'DosyaDurumDegisiklikNedeni') || '').trim();
-
-          // YENİ KURAL: DosyaDurumDegisiklikNedeni boşsa AI yapılmış (done), doluysa yapılmamış (pending)
-          const nedenBos = nedenRaw === '' || nedenRaw === '-';
-          const isDone = nedenBos;
-
-          return {
-            id: dosyaNo,
-            statu: statu || (isDone ? 'Ön Ekspertiz Bekliyor' : 'Yapay Zeka Girişi Bekleniyor'),
-            service: servis,
-            date: tarih,
-            ekspertizTipi: ekspertizTipi,
-            aiVal: aiVal || (isDone ? 'Yapıldı' : 'Yapılmadı'),
-            ayristirma: ayristirma || '-',
-            ekDosya: ekDosya || '-',
-            neden: nedenRaw || '-',
-            status: isDone ? 'done' : 'pending'
-          };
-        });
-
-        document.getElementById('dataSourceBadge').innerText = `Mod: Excel (${file.name})`;
-        document.getElementById('toggleStreamBtn').classList.add('hidden');
-
-        const banner = document.getElementById('uploadStatusBanner');
-        document.getElementById('uploadStatusText').innerText = `"${file.name}" başarıyla yüklendi! Toplam ${files.length} dosya analiz edildi.`;
-        banner.classList.remove('hidden');
-
+        files = parseRowsToFiles(rows);
+        const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('dataSourceText').innerText = `Excel: ${file.name}`;
+        document.getElementById('liveDot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+        document.getElementById('lastUpdateText').innerText = `Son güncelleme: ${nowStr}`;
+        showBanner(`"${file.name}" yüklendi! Toplam ${files.length} dosya analiz edildi.`, 'success');
         updateUI();
         event.target.value = '';
       };
@@ -327,64 +460,108 @@
     function updateUI() {
       const total = files.length;
       const done = files.filter(f => f.status === 'done').length;
-      const pending = total - done;
-      const donePct = total ? Math.round((done / total) * 100) : 0;
-      const pendingPct = total ? 100 - donePct : 0;
+      const pending = files.filter(f => f.status === 'pending').length;
+      const guneyList = files.filter(f => f.isGuney);
+      const exempt = files.filter(f => f.status === 'exempt').length;
+
+      const aiTargetTotal = done + pending;
+      const donePct = aiTargetTotal ? Math.round((done / aiTargetTotal) * 100) : 0;
+      const pendingPct = aiTargetTotal ? 100 - donePct : 0;
+      const guneyPct = total ? Math.round((guneyList.length / total) * 100) : 0;
 
       const dateMap = {};
       files.forEach(f => {
         const d = f.date && f.date !== '-' ? f.date : 'Belirsiz';
-        if (!dateMap[d]) dateMap[d] = { total: 0, done: 0 };
+        if (!dateMap[d]) dateMap[d] = { total: 0, done: 0, guney: 0 };
         dateMap[d].total += 1;
         if (f.status === 'done') dateMap[d].done += 1;
+        if (f.isGuney) dateMap[d].guney += 1;
       });
 
       const sortedDates = Object.keys(dateMap).filter(d => d !== 'Belirsiz').sort((a, b) => {
-        const pa = a.split('.').reverse().join('');
-        const pb = b.split('.').reverse().join('');
-        return pa.localeCompare(pb);
+        return a.split('.').reverse().join('').localeCompare(b.split('.').reverse().join(''));
       });
       const lastDates = sortedDates.slice(-10);
       const latestDate = sortedDates[sortedDates.length - 1];
       const latestCount = latestDate ? dateMap[latestDate].total : 0;
 
       document.getElementById('kpiTotal').innerText = total.toLocaleString('tr-TR');
+      document.getElementById('kpiScopeOutText').innerText = `AI Kapsam dışı: ${exempt.toLocaleString('tr-TR')}`;
       document.getElementById('kpiDaily').innerText = latestCount.toLocaleString('tr-TR');
-      document.getElementById('kpiDailyLabel').innerText = latestDate || (isExcelMode ? 'Excel' : '+Canlı');
+      document.getElementById('kpiDailyLabel').innerText = latestDate || '-';
       document.getElementById('kpiAiDone').innerText = done.toLocaleString('tr-TR');
       document.getElementById('kpiAiDonePct').innerText = `%${donePct}`;
       document.getElementById('kpiAiPending').innerText = pending.toLocaleString('tr-TR');
       document.getElementById('kpiAiPendingPct').innerText = `%${pendingPct}`;
+      document.getElementById('kpiGuney').innerText = guneyList.length.toLocaleString('tr-TR');
+      document.getElementById('kpiGuneyPct').innerText = `%${guneyPct}`;
 
-      ratioChart.data.datasets[0].data = [done, pending];
+      ratioChart.data.datasets[0].data = [done, pending, guneyList.length, exempt];
       ratioChart.update();
 
       trendChart.data.labels = lastDates;
       trendChart.data.datasets[0].data = lastDates.map(d => dateMap[d].total);
       trendChart.data.datasets[1].data = lastDates.map(d => dateMap[d].done);
+      trendChart.data.datasets[2].data = lastDates.map(d => dateMap[d].guney);
       trendChart.update();
 
+      renderGuneyTable(guneyList);
       renderServiceRanking();
       renderFiles();
     }
 
+    function renderGuneyTable(guneyList) {
+      document.getElementById('guneyTableCountBadge').innerText = `${guneyList.length} dosya`;
+
+      const reasonMap = {};
+      guneyList.forEach(f => {
+        const key = f.neden && f.neden !== '-' ? f.neden : 'Belirtilmemiş';
+        reasonMap[key] = (reasonMap[key] || 0) + 1;
+      });
+      const reasonEntries = Object.entries(reasonMap).sort((a, b) => b[1] - a[1]);
+      document.getElementById('guneyReasonsSummary').innerHTML = reasonEntries.map(([r, c]) => `
+        <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 border border-purple-500/30 text-slate-200">
+          ${r}: <strong class="text-purple-300">${c}</strong>
+        </span>
+      `).join('');
+
+      const tbody = document.getElementById('guneyTableBody');
+      if (!guneyList.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-500 text-xs">Veri yüklendiğinde manuel güncellenen dosyalar burada listelenir.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = guneyList.slice(0, 100).map(f => `
+        <tr onclick="openModal('${f.id.replace(/'/g, "\\'")}')" class="hover:bg-slate-800/50 cursor-pointer transition">
+          <td class="py-2.5 px-3 font-mono text-xs text-purple-300">${f.id}</td>
+          <td class="py-2.5 px-3 text-white font-medium">${f.service}</td>
+          <td class="py-2.5 px-3 text-xs text-slate-400">${f.ihbarDate}</td>
+          <td class="py-2.5 px-3 text-xs text-slate-400">${f.date}</td>
+          <td class="py-2.5 px-3"><span class="text-xs px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">${f.neden}</span></td>
+        </tr>
+      `).join('');
+    }
+
     function renderServiceRanking() {
       const tbody = document.getElementById('serviceRankingBody');
-      const statsMap = {};
+      if (!files.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-500 text-xs">Veri yüklenmedi.</td></tr>';
+        return;
+      }
 
+      const statsMap = {};
       files.forEach(f => {
-        if (!statsMap[f.service]) {
-          statsMap[f.service] = { name: f.service, total: 0, done: 0, pending: 0 };
-        }
-        statsMap[f.service].total += 1;
+        if (!statsMap[f.service]) statsMap[f.service] = { name: f.service, required: 0, done: 0, pending: 0, guney: 0 };
+        if (f.aiRequired) statsMap[f.service].required += 1;
         if (f.status === 'done') statsMap[f.service].done += 1;
-        else statsMap[f.service].pending += 1;
+        if (f.status === 'pending') statsMap[f.service].pending += 1;
+        if (f.isGuney) statsMap[f.service].guney += 1;
       });
 
       const ranked = Object.values(statsMap).map(s => ({
         ...s,
-        rate: s.total ? Math.round((s.done / s.total) * 100) : 0
-      })).sort((a, b) => b.rate - a.rate || b.done - a.done || b.total - a.total);
+        rate: s.required ? Math.round((s.done / s.required) * 100) : 0
+      })).sort((a, b) => b.rate - a.rate || b.done - a.done || b.required - a.required);
 
       tbody.innerHTML = ranked.map((s, idx) => {
         const barColor = s.rate >= 70 ? 'bg-emerald-500' : (s.rate >= 40 ? 'bg-amber-500' : 'bg-rose-500');
@@ -397,9 +574,10 @@
           <tr class="hover:bg-slate-800/40 transition">
             <td class="py-3 px-3">${rankBadge}</td>
             <td class="py-3 px-3 font-medium text-white">${s.name}</td>
-            <td class="py-3 px-3 text-center text-slate-300">${s.total}</td>
+            <td class="py-3 px-3 text-center text-slate-300">${s.required}</td>
             <td class="py-3 px-3 text-center font-semibold text-emerald-400">${s.done}</td>
             <td class="py-3 px-3 text-center font-semibold text-amber-400">${s.pending}</td>
+            <td class="py-3 px-3 text-center font-semibold text-purple-400">${s.guney}</td>
             <td class="py-3 px-3">
               <div class="flex items-center gap-3">
                 <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
@@ -421,27 +599,38 @@
       document.getElementById('showingCountText').innerText =
         filtered.length > 60 ? `(İlk 60 / ${filtered.length} kayıt gösteriliyor)` : `(${filtered.length} kayıt)`;
 
+      if (!displayList.length) {
+        grid.innerHTML = '<div class="col-span-full py-10 text-center text-slate-500 text-sm bg-slate-900/50 border border-slate-800 border-dashed rounded-xl">Gösterilecek dosya bulunmuyor. Lütfen Excel dosyanızı yükleyin.</div>';
+        return;
+      }
+
       grid.innerHTML = displayList.map(f => {
-        const isDone = f.status === 'done';
-        const badgeClass = isDone
-          ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-          : 'bg-amber-500/15 text-amber-400 border border-amber-500/30';
-        const badgeText = isDone ? 'AI Yapıldı' : 'AI Yapılmadı';
+        let badgeClass = 'bg-slate-700/40 text-slate-300 border border-slate-600/40';
+        let badgeText = 'AI Kapsam Dışı';
+
+        if (f.status === 'done') {
+          badgeClass = 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+          badgeText = 'AI Yapıldı';
+        } else if (f.status === 'pending') {
+          badgeClass = 'bg-amber-500/15 text-amber-400 border border-amber-500/30';
+          badgeText = 'AI Bekleyen';
+        } else if (f.status === 'guney') {
+          badgeClass = 'bg-purple-500/15 text-purple-300 border border-purple-500/30';
+          badgeText = "Güney Güncelledi";
+        }
 
         return `
           <div onclick="openModal('${f.id.replace(/'/g, "\\'")}')" class="fade-in bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-slate-600 rounded-xl p-4 cursor-pointer transition flex flex-col justify-between gap-3">
             <div class="flex items-start justify-between gap-2">
               <span class="text-xs font-mono text-slate-400">${f.id}</span>
-              <span class="text-[10px] font-semibold px-2 py-1 rounded-full text-right ${badgeClass}">
-                ${badgeText}
-              </span>
+              <span class="text-[10px] font-semibold px-2 py-1 rounded-full text-right ${badgeClass}">${badgeText}</span>
             </div>
             <div>
               <h4 class="text-sm font-bold text-white">${f.service}</h4>
-              <p class="text-xs text-slate-400 mt-0.5">${f.ekspertizTipi} • Ek Dosya: ${f.ekDosya}</p>
+              <p class="text-xs text-slate-400 mt-0.5">${f.ayristirma} • AI: ${f.aiVal} • Ek: ${f.ekDosya}</p>
             </div>
             <div class="flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-slate-800/80">
-              <span class="truncate max-w-[160px]" title="${f.neden}">${f.neden !== '-' ? f.neden : f.statu}</span>
+              <span class="truncate max-w-[170px]" title="${f.neden}">${f.neden !== '-' ? f.neden : f.ekspertizTipi}</span>
               <span>${f.date}</span>
             </div>
           </div>
@@ -461,80 +650,46 @@
     function openModal(id) {
       const file = files.find(f => f.id === id);
       if (!file) return;
-      selectedFileId = id;
-      const isDone = file.status === 'done';
 
       const badge = document.getElementById('modalBadge');
-      badge.innerText = isDone ? 'AI Yapıldı' : 'Yapay Zeka Girişi Bekleniyor';
-      badge.className = `inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold mb-2 ${
-        isDone ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-      }`;
+      if (file.status === 'done') {
+        badge.innerText = 'AI Yapıldı';
+        badge.className = 'inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold mb-2 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+      } else if (file.status === 'pending') {
+        badge.innerText = 'AI Bekleyen';
+        badge.className = 'inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold mb-2 bg-amber-500/15 text-amber-400 border border-amber-500/30';
+      } else if (file.status === 'guney') {
+        badge.innerText = "Güney'in Güncelledikleri";
+        badge.className = 'inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold mb-2 bg-purple-500/15 text-purple-300 border border-purple-500/30';
+      } else {
+        badge.innerText = 'AI Kapsam Dışı';
+        badge.className = 'inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold mb-2 bg-slate-700/40 text-slate-300 border border-slate-600/40';
+      }
 
       document.getElementById('modalFileId').innerText = file.id;
       document.getElementById('modalService').innerText = file.service;
       document.getElementById('modalStatu').innerText = file.statu;
+      document.getElementById('modalIhbar').innerText = file.ihbarDate;
       document.getElementById('modalDate').innerText = file.date;
       document.getElementById('modalEkspertiz').innerText = file.ekspertizTipi;
       document.getElementById('modalAi').innerText = file.aiVal;
       document.getElementById('modalAyristirma').innerText = file.ayristirma;
       document.getElementById('modalEkDosya').innerText = file.ekDosya;
+      document.getElementById('modalAiReq').innerText = file.aiRequired ? 'Zorunlu' : 'Gerekmiyor';
       document.getElementById('modalNeden').innerText = file.neden;
-
-      document.getElementById('completeAiBtn').classList.toggle('hidden', isDone);
       document.getElementById('detailModal').classList.remove('hidden');
     }
 
     function closeModal() {
       document.getElementById('detailModal').classList.add('hidden');
-      selectedFileId = null;
     }
 
-    function completeSelectedAi() {
-      const file = files.find(f => f.id === selectedFileId);
-      if (file && file.status === 'pending') {
-        file.status = 'done';
-        file.statu = 'Ön Ekspertiz Bekliyor';
-        file.aiVal = 'Yapıldı';
-        file.neden = '-';
-        updateUI();
-        closeModal();
-      }
+    loadFromGoogleSheets();
+    if (CONFIG.AUTO_REFRESH_SECONDS > 0) {
+      setInterval(() => {
+        if (CONFIG.GOOGLE_SHEET_CSV_URL) loadFromGoogleSheets();
+      }, CONFIG.AUTO_REFRESH_SECONDS * 1000);
     }
-
-    function toggleStream() {
-      if (isExcelMode) return;
-      streamActive = !streamActive;
-      document.getElementById('toggleStreamBtn').innerText = streamActive ? 'Akışı Duraklat' : 'Akışı Başlat';
-    }
-
-    setInterval(() => {
-      if (!streamActive || isExcelMode) return;
-
-      const pendingFiles = files.filter(f => f.status === 'pending');
-      if (pendingFiles.length > 0 && Math.random() < 0.45) {
-        const target = pendingFiles[Math.floor(Math.random() * pendingFiles.length)];
-        target.status = 'done';
-        target.statu = 'Ön Ekspertiz Bekliyor';
-        target.aiVal = 'Evet';
-        target.neden = '-';
-      } else {
-        files.unshift({
-          id: `HS-2026-${fileCounter++}`,
-          statu: 'Yapay Zeka Girişi Bekleniyor',
-          service: services[Math.floor(Math.random() * services.length)],
-          date: '28.12.2026',
-          ekspertizTipi: expertTypes[Math.floor(Math.random() * expertTypes.length)],
-          aiVal: '',
-          ayristirma: '-',
-          ekDosya: Math.random() > 0.7 ? 'Evet' : 'Hayır',
-          neden: 'Video bekleniyor',
-          status: 'pending'
-        });
-      }
-      updateUI();
-    }, 5000);
-
-    updateUI();
   </script>
 </body>
 </html>
