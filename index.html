@@ -203,11 +203,11 @@
 
     let files = [
       { id: "HS-2026-841", statu: "Ön Ekspertiz Bekliyor", service: services[0], date: "28.12.2026", ekspertizTipi: expertTypes[0], aiVal: "Evet", ayristirma: "var", ekDosya: "Hayır", neden: "-", status: "done" },
-      { id: "HS-2026-842", statu: "Yapay Zeka Girişi Bekleniyor", service: services[1], date: "28.12.2026", ekspertizTipi: expertTypes[1], aiVal: "", ayristirma: "", ekDosya: "Hayır", neden: "-", status: "pending" },
-      { id: "HS-2026-843", statu: "Ön Ekspertiz Bekliyor", service: services[2], date: "27.12.2026", ekspertizTipi: expertTypes[0], aiVal: "Evet", ayristirma: "var", ekDosya: "Evet", neden: "AI analizi tamamlandı", status: "done" },
-      { id: "HS-2026-844", statu: "Yapay Zeka Girişi Bekleniyor", service: services[3], date: "28.12.2026", ekspertizTipi: expertTypes[2], aiVal: "Hayır", ayristirma: "", ekDosya: "Hayır", neden: "-", status: "pending" },
+      { id: "HS-2026-842", statu: "Yapay Zeka Girişi Bekleniyor", service: services[1], date: "28.12.2026", ekspertizTipi: expertTypes[1], aiVal: "", ayristirma: "", ekDosya: "Hayır", neden: "Video bekleniyor", status: "pending" },
+      { id: "HS-2026-843", statu: "Ön Ekspertiz Bekliyor", service: services[2], date: "27.12.2026", ekspertizTipi: expertTypes[0], aiVal: "Evet", ayristirma: "var", ekDosya: "Evet", neden: "-", status: "done" },
+      { id: "HS-2026-844", statu: "Yapay Zeka Girişi Bekleniyor", service: services[3], date: "28.12.2026", ekspertizTipi: expertTypes[2], aiVal: "Hayır", ayristirma: "", ekDosya: "Hayır", neden: "Servis girişi eksik", status: "pending" },
       { id: "HS-2026-845", statu: "Ön Ekspertiz Bekliyor", service: services[4], date: "27.12.2026", ekspertizTipi: expertTypes[1], aiVal: "Evet", ayristirma: "var", ekDosya: "Hayır", neden: "-", status: "done" },
-      { id: "HS-2026-846", statu: "Yapay Zeka Girişi Bekleniyor", service: services[5], date: "26.12.2026", ekspertizTipi: expertTypes[3], aiVal: "", ayristirma: "", ekDosya: "Evet", neden: "Video bekleniyor", status: "pending" }
+      { id: "HS-2026-846", statu: "Yapay Zeka Girişi Bekleniyor", service: services[5], date: "26.12.2026", ekspertizTipi: expertTypes[3], aiVal: "", ayristirma: "", ekDosya: "Evet", neden: "Eksik fotoğraf", status: "pending" }
     ];
 
     const trendChart = new Chart(document.getElementById('trendChart').getContext('2d'), {
@@ -244,7 +244,6 @@
       }
     });
 
-    // Excel'den gelen tarihleri okunaklı DD.MM.YYYY formatına çevirir
     function formatExcelDate(val) {
       if (val === undefined || val === null || val === '') return '-';
       if (typeof val === 'number') {
@@ -292,15 +291,11 @@
           const ekDosya = String(getColumn(row, 'EkDosya') || '-').trim();
           const servis = String(getColumn(row, 'Servis') || 'Belirtilmemiş Servis').trim();
           const ekspertizTipi = String(getColumn(row, 'EkspertizTipi') || '-').trim();
-          const neden = String(getColumn(row, 'DosyaDurumDegisiklikNedeni') || '-').trim();
+          const nedenRaw = String(getColumn(row, 'DosyaDurumDegisiklikNedeni') || '').trim();
 
-          const aiLower = aiVal.toLowerCase();
-          const statuLower = statu.toLowerCase();
-          const ayristirmaDolu = ayristirma !== '' && ayristirma !== '-' && ayristirma.toLowerCase() !== 'yok' && ayristirma !== '0';
-          const aiDolu = aiLower !== '' && aiLower !== '-' && aiLower !== '0' && aiLower !== 'hayır' && aiLower !== 'hayir' && aiLower !== 'false' && aiLower !== 'yok' && !aiLower.includes('bekl');
-          const statuOnEkspertiz = statuLower.includes('ön ekspertiz') || statuLower.includes('on ekspertiz');
-
-          const isDone = aiDolu || ayristirmaDolu || statuOnEkspertiz;
+          // YENİ KURAL: DosyaDurumDegisiklikNedeni boşsa AI yapılmış (done), doluysa yapılmamış (pending)
+          const nedenBos = nedenRaw === '' || nedenRaw === '-';
+          const isDone = nedenBos;
 
           return {
             id: dosyaNo,
@@ -308,10 +303,10 @@
             service: servis,
             date: tarih,
             ekspertizTipi: ekspertizTipi,
-            aiVal: aiVal || (isDone ? 'Var' : 'Yok'),
+            aiVal: aiVal || (isDone ? 'Yapıldı' : 'Yapılmadı'),
             ayristirma: ayristirma || '-',
             ekDosya: ekDosya || '-',
-            neden: neden || '-',
+            neden: nedenRaw || '-',
             status: isDone ? 'done' : 'pending'
           };
         });
@@ -336,7 +331,6 @@
       const donePct = total ? Math.round((done / total) * 100) : 0;
       const pendingPct = total ? 100 - donePct : 0;
 
-      // Tarih bazlı gruplama (Trend Grafiği ve Güncel Gün KPI için)
       const dateMap = {};
       files.forEach(f => {
         const d = f.date && f.date !== '-' ? f.date : 'Belirsiz';
@@ -422,7 +416,7 @@
     function renderFiles() {
       const grid = document.getElementById('filesGrid');
       const filtered = files.filter(f => currentFilter === 'all' ? true : f.status === currentFilter);
-      const displayList = filtered.slice(0, 60); // Büyük Excel'lerde sayfanın kasmaması için ilk 60 kart
+      const displayList = filtered.slice(0, 60);
 
       document.getElementById('showingCountText').innerText =
         filtered.length > 60 ? `(İlk 60 / ${filtered.length} kayıt gösteriliyor)` : `(${filtered.length} kayıt)`;
@@ -432,7 +426,7 @@
         const badgeClass = isDone
           ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
           : 'bg-amber-500/15 text-amber-400 border border-amber-500/30';
-        const badgeText = f.statu || (isDone ? 'Ön Ekspertiz Bekliyor' : 'Yapay Zeka Girişi Bekleniyor');
+        const badgeText = isDone ? 'AI Yapıldı' : 'AI Yapılmadı';
 
         return `
           <div onclick="openModal('${f.id.replace(/'/g, "\\'")}')" class="fade-in bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-slate-600 rounded-xl p-4 cursor-pointer transition flex flex-col justify-between gap-3">
@@ -447,7 +441,7 @@
               <p class="text-xs text-slate-400 mt-0.5">${f.ekspertizTipi} • Ek Dosya: ${f.ekDosya}</p>
             </div>
             <div class="flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-slate-800/80">
-              <span>AI: ${f.aiVal}</span>
+              <span class="truncate max-w-[160px]" title="${f.neden}">${f.neden !== '-' ? f.neden : f.statu}</span>
               <span>${f.date}</span>
             </div>
           </div>
@@ -500,7 +494,8 @@
       if (file && file.status === 'pending') {
         file.status = 'done';
         file.statu = 'Ön Ekspertiz Bekliyor';
-        file.aiVal = 'Evet';
+        file.aiVal = 'Yapıldı';
+        file.neden = '-';
         updateUI();
         closeModal();
       }
@@ -521,6 +516,7 @@
         target.status = 'done';
         target.statu = 'Ön Ekspertiz Bekliyor';
         target.aiVal = 'Evet';
+        target.neden = '-';
       } else {
         files.unshift({
           id: `HS-2026-${fileCounter++}`,
@@ -531,7 +527,7 @@
           aiVal: '',
           ayristirma: '-',
           ekDosya: Math.random() > 0.7 ? 'Evet' : 'Hayır',
-          neden: '-',
+          neden: 'Video bekleniyor',
           status: 'pending'
         });
       }
