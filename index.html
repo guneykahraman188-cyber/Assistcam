@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HasarAI - Canlı Takip Paneli</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.2); }
+    }
+    .live-dot { animation: pulse-dot 1.8s infinite; }
+    .fade-in { animation: fadeIn 0.4s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+
+  <!-- Üst Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-lg shadow-lg shadow-indigo-500/20">
+          AI
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight">HasarAI <span class="text-indigo-400 font-normal">Kontrol Paneli</span></h1>
+          <p class="text-xs text-slate-400">Canlı Dosya ve Yapay Zeka Video Takip Sistemi</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <span id="dataSourceBadge" class="hidden sm:inline-block px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-[11px] text-slate-300">
+          Mod: Simülasyon
+        </span>
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-medium">
+          <span id="liveIndicator" class="w-2.5 h-2.5 rounded-full bg-emerald-500 live-dot"></span>
+          <span id="liveStatusText" class="text-emerald-400">Canlı Akış Aktif</span>
+        </div>
+        <button id="toggleStreamBtn" onclick="toggleStream()" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold transition cursor-pointer">
+          Akışı Duraklat
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Hata / Bağlantı Uyarısı -->
+    <div id="apiErrorBanner" class="hidden bg-rose-500/10 border border-rose-500/40 text-rose-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between">
+      <span id="apiErrorText">API bağlantısı kurulamadı.</span>
+      <button onclick="document.getElementById('apiErrorBanner').classList.add('hidden')" class="text-rose-200 hover:text-white cursor-pointer">&times;</button>
+    </div>
+
+    <!-- KPI Kartları -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Bugüne Kadar Toplam</p>
+        <div class="mt-2 flex items-baseline justify-between">
+          <h2 id="kpiTotal" class="text-3xl font-bold text-white">1.248</h2>
+          <span class="text-xs text-slate-400">dosya</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Bugün Açılan Dosya</p>
+        <div class="mt-2 flex items-baseline justify-between">
+          <h2 id="kpiDaily" class="text-3xl font-bold text-indigo-400">0</h2>
+          <span class="text-xs text-emerald-400 font-medium">+Canlı</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-emerald-500/30 rounded-xl p-5 shadow-sm">
+        <p class="text-xs font-medium text-emerald-400 uppercase tracking-wider">Yapay Zeka Yapılan</p>
+        <div class="mt-2 flex items-baseline justify-between">
+          <h2 id="kpiAiDone" class="text-3xl font-bold text-emerald-400">0</h2>
+          <span id="kpiAiDonePct" class="text-xs text-emerald-300 font-semibold">%0</span>
+        </div>
+        <p class="mt-1 text-[11px] text-slate-400">Ön Ekspertiz Bekliyor</p>
+      </div>
+
+      <div class="bg-slate-900 border border-amber-500/30 rounded-xl p-5 shadow-sm">
+        <p class="text-xs font-medium text-amber-400 uppercase tracking-wider">Yapay Zeka Yapılmayan</p>
+        <div class="mt-2 flex items-baseline justify-between">
+          <h2 id="kpiAiPending" class="text-3xl font-bold text-amber-400">0</h2>
+          <span id="kpiAiPendingPct" class="text-xs text-amber-300 font-semibold">%0</span>
+        </div>
+        <p class="mt-1 text-[11px] text-slate-400">Yapay Zeka Girişi Bekleniyor</p>
+      </div>
+    </section>
+
+    <!-- Grafikler -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h3 class="text-sm font-semibold text-slate-200 mb-4">Saatlik Dosya ve AI İşlem Trendi (Bugün)</h3>
+        <div class="h-60"><canvas id="trendChart"></canvas></div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col">
+        <h3 class="text-sm font-semibold text-slate-200 mb-4">Günlük AI Tamamlama Oranı</h3>
+        <div class="h-52 flex-1 flex items-center justify-center"><canvas id="ratioChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Servis Bazlı AI Performans Sıralaması -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+        <div>
+          <h3 class="text-base font-semibold text-white">Servis Bazlı AI Başarı Sıralaması</h3>
+          <p class="text-xs text-slate-400">Günlük açılan dosyalarda yapay zeka video işlemini tamamlama oranına göre canlı sıralanır</p>
+        </div>
+        <span class="text-[11px] px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 w-fit">
+          En Başarılıdan Sıralı
+        </span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+              <th class="py-3 px-3 w-12">Sıra</th>
+              <th class="py-3 px-3">Hasar Servisi</th>
+              <th class="py-3 px-3 text-center">Toplam Dosya</th>
+              <th class="py-3 px-3 text-center">AI Yapılan</th>
+              <th class="py-3 px-3 text-center">Bekleyen</th>
+              <th class="py-3 px-3 w-56">AI Tamamlama Oranı</th>
+            </tr>
+          </thead>
+          <tbody id="serviceRankingBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Filtre ve Dosya Listesi -->
+    <section class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h3 class="text-base font-semibold text-white">Canlı Hasar Dosyaları</h3>
+        <div class="flex items-center gap-2">
+          <button onclick="setFilter('all')" id="filter-all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white cursor-pointer">Tümü</button>
+          <button onclick="setFilter('pending')" id="filter-pending" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Giriş Bekleyenler</button>
+          <button onclick="setFilter('done')" id="filter-done" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Ön Ekspertizde</button>
+        </div>
+      </div>
+
+      <div id="filesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+  </main>
+
+  <!-- Dosya Detay Modalı -->
+  <div id="detailModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+      <div class="flex items-start justify-between">
+        <div>
+          <span id="modalBadge" class="inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold mb-2"></span>
+          <h4 id="modalFileId" class="text-xl font-bold text-white"></h4>
+          <p id="modalService" class="text-sm text-slate-400"></p>
+        </div>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2 text-sm">
+        <div class="flex justify-between"><span class="text-slate-400">Araç / Plaka:</span><span id="modalPlate" class="font-medium"></span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Açılış Saati:</span><span id="modalTime" class="font-medium"></span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Hasar Türü:</span><span id="modalType" class="font-medium"></span></div>
+      </div>
+
+      <div class="flex gap-3">
+        <button id="completeAiBtn" onclick="completeSelectedAi()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition cursor-pointer">
+          AI Video İşlemini Tamamla
+        </button>
+        <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition cursor-pointer">
+          Kapat
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // API AYARLARI (Gerçek sisteme bağlarken SADECE burayı değiştir)
+    // =========================================================================
+    const CONFIG = {
+      USE_REAL_API: false, // Gerçek API için 'true' yap
+      API_URL: "https://panel.digilera.ai/api/hasar-dosyalari", // Kendi API adresin
+      API_TOKEN: "", // Bearer Token gerekiyorsa buraya yaz, yoksa boş bırak
+      REFRESH_INTERVAL_MS: 5000 // Veri yenileme süresi (5000 ms = 5 saniye)
+    };
+    // =========================================================================
+
+    const services = ["Marmara Oto Servis", "Anadolu Hasar Merkezi", "Yıldız Kaporta & Boya", "Başkent Otomotiv", "Ege Uzman Servis", "Kuzey Motorlu Araçlar"];
+    const vehicles = ["34 ABC 123 • VW Passat", "06 ZYZ 789 • Renault Clio", "35 KLM 456 • Toyota Corolla", "16 DEF 321 • Fiat Egea", "07 GHI 654 • Ford Focus", "41 JKL 987 • Hyundai i20"];
+    const damageTypes = ["Ön Tampon", "Arka Çamurluk", "Kapı / Yan Hasar", "Cam Kırığı", "Dolu Hasarı"];
+
+    let totalFilesBase = 1248;
+    let streamActive = true;
+    let currentFilter = 'all';
+    let selectedFileId = null;
+    let fileCounter = 847;
+
+    let files = [
+      { id: "HS-2026-841", service: services[0], vehicle: vehicles[0], type: damageTypes[0], time: "09:12", status: "done" },
+      { id: "HS-2026-842", service: services[1], vehicle: vehicles[1], type: damageTypes[2], time: "09:28", status: "pending" },
+      { id: "HS-2026-843", service: services[2], vehicle: vehicles[2], type: damageTypes[1], time: "09:45", status: "done" },
+      { id: "HS-2026-844", service: services[3], vehicle: vehicles[3], type: damageTypes[0], time: "10:03", status: "pending" },
+      { id: "HS-2026-845", service: services[4], vehicle: vehicles[4], type: damageTypes[3], time: "10:19", status: "done" },
+      { id: "HS-2026-846", service: services[5], vehicle: vehicles[5], type: damageTypes[4], time: "10:42", status: "pending" }
+    ];
+
+    document.getElementById('dataSourceBadge').innerText = CONFIG.USE_REAL_API ? 'Mod: Gerçek API' : 'Mod: Simülasyon';
+
+    // Grafikler
+    const trendChart = new Chart(document.getElementById('trendChart').getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00'],
+        datasets: [
+          { label: 'Açılan Dosya', data: [3, 6, 6, 6, 6, 6], borderColor: '#818cf8', backgroundColor: 'rgba(129, 140, 248, 0.15)', fill: true, tension: 0.35 },
+          { label: 'AI Yapılan', data: [2, 3, 3, 3, 3, 3], borderColor: '#34d399', backgroundColor: 'rgba(52, 211, 153, 0.1)', fill: true, tension: 0.35 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+        scales: {
+          x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+          y: { beginAtZero: true, ticks: { color: '#94a3b8', stepSize: 2 }, grid: { color: '#1e293b' } }
+        }
+      }
+    });
+
+    const ratioChart = new Chart(document.getElementById('ratioChart').getContext('2d'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Ön Ekspertiz Bekliyor (AI Yapıldı)', 'AI Girişi Bekleniyor'],
+        datasets: [{ data: [3, 3], backgroundColor: ['#10b981', '#f59e0b'], borderWidth: 0 }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '70%',
+        plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 } } } }
+      }
+    });
+
+    // Gerçek API'den Veri Çekme Fonksiyonu
+    async function fetchLiveData() {
+      const errorBanner = document.getElementById('apiErrorBanner');
+      const errorText = document.getElementById('apiErrorText');
+
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (CONFIG.API_TOKEN) {
+          headers['Authorization'] = `Bearer ${CONFIG.API_TOKEN}`;
+        }
+
+        const response = await fetch(CONFIG.API_URL, { method: 'GET', headers });
+        if (!response.ok) {
+          throw new Error(`HTTP Hatası: ${response.status}`);
+        }
+
+        const data = await response.json();
+        errorBanner.classList.add('hidden');
+
+        if (typeof data.totalAllTime === 'number') {
+          totalFilesBase = data.totalAllTime - (data.files?.length || 0);
+        }
+
+        if (Array.isArray(data.files)) {
+          files = data.files.map(item => ({
+            id: item.id || item.dosyaNo,
+            service: item.service || item.servisAdi,
+            vehicle: item.vehicle || item.plakaArac,
+            type: item.type || item.hasarTuru || 'Belirtilmedi',
+            time: item.time || item.saat || '--:--',
+            status: (item.status === 'done' || item.durum === 'Ön Ekspertiz Bekliyor') ? 'done' : 'pending'
+          }));
+        }
+
+        updateUI();
+      } catch (err) {
+        errorText.innerText = `API Bağlantı Hatası (${err.message}). CORS izni veya API adresini kontrol edin.`;
+        errorBanner.classList.remove('hidden');
+      }
+    }
+
+    function updateUI() {
+      const daily = files.length;
+      const done = files.filter(f => f.status === 'done').length;
+      const pending = daily - done;
+      const donePct = daily ? Math.round((done / daily) * 100) : 0;
+      const pendingPct = daily ? 100 - donePct : 0;
+
+      document.getElementById('kpiTotal').innerText = (totalFilesBase + daily).toLocaleString('tr-TR');
+      document.getElementById('kpiDaily').innerText = daily;
+      document.getElementById('kpiAiDone').innerText = done;
+      document.getElementById('kpiAiDonePct').innerText = `%${donePct}`;
+      document.getElementById('kpiAiPending').innerText = pending;
+      document.getElementById('kpiAiPendingPct').innerText = `%${pendingPct}`;
+
+      ratioChart.data.datasets[0].data = [done, pending];
+      ratioChart.update();
+
+      const lastIdx = trendChart.data.datasets[0].data.length - 1;
+      trendChart.data.datasets[0].data[lastIdx] = daily;
+      trendChart.data.datasets[1].data[lastIdx] = done;
+      trendChart.update();
+
+      renderServiceRanking();
+      renderFiles();
+    }
+
+    function renderServiceRanking() {
+      const tbody = document.getElementById('serviceRankingBody');
+      const statsMap = {};
+
+      files.forEach(f => {
+        if (!statsMap[f.service]) {
+          statsMap[f.service] = { name: f.service, total: 0, done: 0, pending: 0 };
+        }
+        statsMap[f.service].total += 1;
+        if (f.status === 'done') statsMap[f.service].done += 1;
+        else statsMap[f.service].pending += 1;
+      });
+
+      const ranked = Object.values(statsMap).map(s => ({
+        ...s,
+        rate: s.total ? Math.round((s.done / s.total) * 100) : 0
+      })).sort((a, b) => b.rate - a.rate || b.done - a.done || b.total - a.total);
+
+      tbody.innerHTML = ranked.map((s, idx) => {
+        const barColor = s.rate >= 70 ? 'bg-emerald-500' : (s.rate >= 40 ? 'bg-amber-500' : 'bg-rose-500');
+        const textColor = s.rate >= 70 ? 'text-emerald-400' : (s.rate >= 40 ? 'text-amber-400' : 'text-rose-400');
+        const rankBadge = idx === 0
+          ? '<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 font-bold text-xs">1</span>'
+          : `<span class="text-slate-400 font-mono text-xs pl-2">${idx + 1}</span>`;
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-3 px-3">${rankBadge}</td>
+            <td class="py-3 px-3 font-medium text-white">${s.name}</td>
+            <td class="py-3 px-3 text-center text-slate-300">${s.total}</td>
+            <td class="py-3 px-3 text-center font-semibold text-emerald-400">${s.done}</td>
+            <td class="py-3 px-3 text-center font-semibold text-amber-400">${s.pending}</td>
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-3">
+                <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${s.rate}%"></div>
+                </div>
+                <span class="w-10 text-right text-xs font-bold ${textColor}">%${s.rate}</span>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderFiles() {
+      const grid = document.getElementById('filesGrid');
+      const filtered = files.filter(f => currentFilter === 'all' ? true : f.status === currentFilter);
+
+      grid.innerHTML = filtered.map(f => {
+        const isDone = f.status === 'done';
+        const badgeClass = isDone
+          ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+          : 'bg-amber-500/15 text-amber-400 border border-amber-500/30';
+        const badgeText = isDone ? 'Ön Ekspertiz Bekliyor' : 'Yapay Zeka Girişi Bekleniyor';
+
+        return `
+          <div onclick="openModal('${f.id}')" class="fade-in bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-slate-600 rounded-xl p-4 cursor-pointer transition relative flex flex-col justify-between gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-xs font-mono text-slate-400">${f.id}</span>
+              <span class="text-[10px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${badgeClass}">
+                ${badgeText}
+              </span>
+            </div>
+            <div>
+              <h4 class="text-sm font-bold text-white">${f.service}</h4>
+              <p class="text-xs text-slate-400 mt-0.5">${f.vehicle}</p>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-slate-800/80">
+              <span>${f.type}</span>
+              <span>${f.time}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer';
+      });
+      document.getElementById(`filter-${filter}`).className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white cursor-pointer';
+      renderFiles();
+    }
+
+    function openModal(id) {
+      const file = files.find(f => f.id === id);
+      if (!file) return;
+      selectedFileId = id;
+      const isDone = file.status === 'done';
+
+      const badge = document.getElementById('modalBadge');
+      badge.innerText = isDone ? 'Ön Ekspertiz Bekliyor' : 'Yapay Zeka Girişi Bekleniyor';
+      badge.className = `inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold mb-2 ${
+        isDone ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+      }`;
+
+      document.getElementById('modalFileId').innerText = file.id;
+      document.getElementById('modalService').innerText = file.service;
+      document.getElementById('modalPlate').innerText = file.vehicle;
+      document.getElementById('modalTime').innerText = file.time;
+      document.getElementById('modalType').innerText = file.type;
+
+      document.getElementById('completeAiBtn').classList.toggle('hidden', isDone);
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+      selectedFileId = null;
+    }
+
+    function completeSelectedAi() {
+      const file = files.find(f => f.id === selectedFileId);
+      if (file && file.status === 'pending') {
+        file.status = 'done';
+        updateUI();
+        closeModal();
+      }
+    }
+
+    function toggleStream() {
+      streamActive = !streamActive;
+      const dot = document.getElementById('liveIndicator');
+      const text = document.getElementById('liveStatusText');
+      const btn = document.getElementById('toggleStreamBtn');
+
+      if (streamActive) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 live-dot';
+        text.className = 'text-emerald-400';
+        text.innerText = 'Canlı Akış Aktif';
+        btn.innerText = 'Akışı Duraklat';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+        text.className = 'text-slate-400';
+        text.innerText = 'Akış Duraklatıldı';
+        btn.innerText = 'Akışı Başlat';
+      }
+    }
+
+    // Periyodik Veri Döngüsü
+    setInterval(() => {
+      if (!streamActive) return;
+
+      if (CONFIG.USE_REAL_API) {
+        fetchLiveData();
+      } else {
+        const pendingFiles = files.filter(f => f.status === 'pending');
+        if (pendingFiles.length > 0 && Math.random() < 0.45) {
+          pendingFiles[Math.floor(Math.random() * pendingFiles.length)].status = 'done';
+        } else {
+          const now = new Date();
+          files.unshift({
+            id: `HS-2026-${fileCounter++}`,
+            service: services[Math.floor(Math.random() * services.length)],
+            vehicle: vehicles[Math.floor(Math.random() * vehicles.length)],
+            type: damageTypes[Math.floor(Math.random() * damageTypes.length)],
+            time: now.toTimeString().slice(0, 5),
+            status: 'pending'
+          });
+        }
+        updateUI();
+      }
+    }, CONFIG.REFRESH_INTERVAL_MS);
+
+    // İlk Açılış
+    if (CONFIG.USE_REAL_API) {
+      fetchLiveData();
+    } else {
+      updateUI();
+    }
+  </script>
+</body>
+</html>
